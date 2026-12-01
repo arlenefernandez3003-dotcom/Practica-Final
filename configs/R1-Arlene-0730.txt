@@ -1,0 +1,80 @@
+hostname R1-Arlene-0730
+no ip domain-lookup
+ip domain-name itla.local
+service password-encryption
+enable secret Lab12345
+username admin privilege 15 secret Lab12345
+!
+ip dhcp excluded-address 10.7.30.1 10.7.30.6
+ip dhcp excluded-address 10.7.30.65 10.7.30.70
+!
+ip dhcp pool VLAN10
+ network 10.7.30.0 255.255.255.192
+ default-router 10.7.30.2
+!
+ip dhcp pool VLAN20
+ network 10.7.30.64 255.255.255.192
+ default-router 10.7.30.66
+!
+ip access-list extended ACL-SALIDA-V10
+ deny ip 10.7.30.64 0.0.0.63 10.7.30.0 0.0.0.63
+ permit ip any any
+!
+ip access-list extended ACL-SALIDA-V20
+ deny ip 10.7.30.0 0.0.0.63 10.7.30.64 0.0.0.63
+ permit ip any any
+!
+ip access-list standard ACL-SSH-V20
+ permit 10.7.30.64 0.0.0.63
+ deny any
+!
+interface Ethernet0/0
+ description Trunk hacia SW1-Arlene-0730
+ no ip address
+ no shutdown
+!
+interface Ethernet0/0.10
+ description VLAN 10 - Ventas
+ encapsulation dot1Q 10
+ ip address 10.7.30.2 255.255.255.192
+ ip access-group ACL-SALIDA-V10 out
+ ip tcp adjust-mss 1420
+!
+interface Ethernet0/0.20
+ description VLAN 20 - TI
+ encapsulation dot1Q 20
+ ip address 10.7.30.66 255.255.255.192
+ ip access-group ACL-SALIDA-V20 out
+ ip tcp adjust-mss 1420
+!
+interface Ethernet0/0.99
+ description VLAN nativa
+ encapsulation dot1Q 99 native
+!
+interface Ethernet0/1
+ description Enlace hacia R2-Arlene-0730
+ ip address 10.7.30.129 255.255.255.252
+ ip ospf authentication message-digest
+ ip ospf message-digest-key 1 md5 Ospf0730
+ no shutdown
+!
+router ospf 1
+ router-id 1.1.1.1
+ passive-interface default
+ no passive-interface Ethernet0/1
+ network 10.7.30.0 0.0.0.63 area 0
+ network 10.7.30.64 0.0.0.63 area 0
+ network 10.7.30.128 0.0.0.3 area 0
+!
+crypto key generate rsa modulus 2048
+ip ssh version 2
+!
+line con 0
+ logging synchronous
+line vty 0 4
+ access-class ACL-SSH-V20 in
+ login local
+ transport input ssh
+ exec-timeout 10 0
+!
+end
